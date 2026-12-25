@@ -1,5 +1,5 @@
 // Independent parts, meant to run side by side (see test/run.sh):
-//   node test/engine.test.js shuffle | play [seconds] | dead [seconds]
+//   node test/engine.test.js shuffle | play [seconds] | dead [seconds] | solve [seconds]
 const assert = require('assert'), K = require('../engine.js');
 const { randomFillSync } = require('crypto');
 if (!globalThis.crypto || !globalThis.crypto.getRandomValues) globalThis.crypto = { getRandomValues: a => randomFillSync(a) };
@@ -31,7 +31,22 @@ if (mode === 'shuffle') {
   console.log('shuffle chi-square', chi.toFixed(0), '(expect about 2652, 2280 to 3020 is normal)');
   assert(chi > 2280 && chi < 3020);
 }
-if (mode !== 'shuffle') {
+if (mode === 'solve') { // follow only the solver's hints, one draw or play at a time, from openings and from mid-game
+  const V = require('../solver.js'), n = {}; let games = 0; const ms = [];
+  while (Date.now() < until) {
+    let s = K.deal(K.shuffle()), promised = null; games++;
+    if (games % 2) for (let i = 0; i < 25; i++) { const h = K.hint(s); if (h.none) break; s = K.apply(s, h.k ? 'D' : h.m); }
+    const t = Date.now(); let h = V.hint(s, 3000); ms.push(Date.now() - t);
+    const kind = (games % 2 ? 'mid ' : 'opening ') + (h.why === 'solved' ? 'win' : h.solve === 'no' ? (h.sure ? 'no win, proved' : 'no win found') : 'unsure'); n[kind] = (n[kind] || 0) + 1;
+    if (h.why === 'solved') for (let i = 0; !K.won(s); i++) {
+      assert(i < 600 && h.why === 'solved' && (promised === null || h.left <= promised), 'left the winning line');
+      promised = h.left; const m = h.k ? 'D' : h.m; assert(K.legal(s, m)); if (h.alt && !h.k) assert(K.legal(s, h.alt.m));
+      s = K.apply(s, m); whole(s); if (!K.won(s)) h = V.hint(s, 3000);
+    }
+  }
+  ms.sort((a, b) => a - b); console.log('solve', JSON.stringify({ games, n, ms: { median: ms[ms.length >> 1], p90: ms[ms.length * .9 | 0], max: ms[ms.length - 1] } }));
+}
+if (mode === 'play' || mode === 'dead') {
   const end = {}, times = []; let games = 0, alts = 0, hints = 0, proved = 0, unsure = 0;
   while (Date.now() < until) {
     let s = K.deal(K.shuffle()), i = 0, why = 'loop'; whole(s); games++;

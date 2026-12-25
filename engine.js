@@ -1,4 +1,4 @@
-/* Klondike rules, shuffle, hints and dead-end detection. No DOM: shared by the page, its worker and the tests.
+/* Klondike rules, shuffle, hints and dead-end detection. No DOM: shared by the page, worker.js and the tests.
    card = suit*13 + rank   suits 0 spades, 1 hearts, 2 clubs, 3 diamonds   rank 0 = ace .. 12 = king
    state = {d: face-down cards per column, u: face-up cards per column, stock, waste, f: cards built per suit, pass}
    (the top card of every pile is the last item)
@@ -261,7 +261,3 @@ var K = (function () {
     hidden: hidden, search: search, hint: hint, plans: plans, moved: moved, after: after, wasteMoves: wasteMoves, tableMoves: tableMoves, safe: safe };
 })();
 if (typeof module !== 'undefined') module.exports = K;
-if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = function (e) {
-  var q = e.data;
-  self.postMessage({ id: q.id, out: q.ask === 'hint' ? K.hint(q.s) : K.search(q.s, 60000) });
-};

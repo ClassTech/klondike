@@ -87,6 +87,7 @@ dialog .quiet{background:#e6ece8;color:#0a4530}
 <p>A deal counts as lost when you leave it after making a play. An untouched deal counts as nothing.</p>
 <div class="row"><button id="close">Back to the game</button><button id="reset" class="quiet">Reset counts</button></div></dialog>
 <script src="engine.js"></script>
+<script src="solver.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),board=$('board'),say=$('say');
@@ -129,8 +130,8 @@ const good=g=>{
   let s=K.deal(g.deck);for(const m of g.moves){if(!K.legal(s,m))return false;s=K.apply(s,m)}return true}catch(e){return false}};
 /* ---- the search runs in a worker so the table never stalls ---- */
 let worker=null,asks={},askId=0;
-const local=(q,ok)=>setTimeout(()=>ok(q.ask==='hint'?K.hint(q.s):K.search(q.s,8000)),30);
-try{worker=new Worker('engine.js');
+const local=(q,ok)=>setTimeout(()=>ok(q.ask==='solve'?Solver.hint(q.s,800):q.ask==='hint'?K.hint(q.s):K.search(q.s,8000)),30);
+try{worker=new Worker('worker.js');
  worker.onmessage=e=>{const a=asks[e.data.id];delete asks[e.data.id];if(a)a.ok(e.data.out)};
  worker.onerror=()=>{worker=null;const old=asks;asks={};Object.values(old).forEach(a=>local(a.q,a.ok))};
 }catch(e){worker=null}
@@ -230,6 +231,7 @@ async function finish(path){
 }
 
 /* ---- hints ---- */
+const PEEK=true;   /* true: hints see every card (solver.js). false: hints use only what the player has seen. */
 let marked=[];
 function clearHint(){marked.forEach(e=>e.classList.remove('from','to','alt'));marked=[]}
 function mark(e,k){e.classList.add(k);marked.push(e)}
@@ -243,18 +245,22 @@ function phrase(s,m){
 }
 async function hint(){
  if(G.done||running)return;const at=S;tell('Looking…');
- const h=await engine('hint');if(at!==S||running)return;clearHint();
+ const h=await engine(PEEK?'solve':'hint');if(at!==S||running)return;clearHint();
+ const lead=h.solve==='no'?(h.sure?'This deal can no longer be won. ':'No win found from here. '):h.solve==='unsure'?'Too tangled to solve in time, so this is a best guess. ':'';
  if(h.none){quiet=false;return check()}
  if(h.m==='D'){
   mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');
-  return tell(h.why==='unsure'?'No clear play found. There may still be a long way through, so try the stock.':'Draw three. Nothing on the table is better than seeing new cards.');
+  return tell(lead+(h.why==='unsure'?'No clear play found. There may still be a long way through, so try the stock.':'Draw three. Nothing on the table is better than seeing new cards.'));
  }
  const s=K.after(S,h.k),c=K.moved(s,h.m);
  let t=h.k?`Draw ${h.k===1?'once':h.k+' times'}, then play ${phrase(s,h.m)}.`:`Play ${phrase(s,h.m)}.`;
  if(h.k)mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');else mark(cards[c],'from');
  mark(spot(s,h.m),'to');
  const down=n=>`${n} face down`;
- if(h.alt){
+ if(h.why==='solved'&&h.alt){
+  const a=h.alt,ac=K.moved(s,a.m);if(!h.k)mark(ac===c?spot(s,a.m):cards[ac],'alt');
+  t+=` Choose it over ${phrase(s,a.m)}: this one leads to a win, ${h.left} ${h.left===1?'play':'plays'} away.`;
+ }else if(h.alt){
   const a=h.alt,ac=K.moved(s,a.m),same=ac===c;
   if(!h.k)mark(same?spot(s,a.m):cards[ac],'alt');
   t+=` Preferred over ${phrase(s,a.m)}: `;
@@ -263,9 +269,9 @@ async function hint(){
   else if(h.steps<a.steps)t+='it turns over a card sooner.';
   else if(h.under<a.under)t+=`column ${h.col+1} is closer to empty${h.under===1?', which makes room for a king':' and costs less to open'}.`;
   else t+='the two are close, and this one gives up less.';
- }else t+={safe:' Nothing will need it on the table.',up:' It is low enough that you will not miss it.',win:' It leads to a win.',waste:' It uses a waste card and frees the one beneath it.',
+ }else t+={solved:` It leads to a win, ${h.left} ${h.left===1?'play':'plays'} away.`,safe:' Nothing will need it on the table.',up:' It is low enough that you will not miss it.',win:' It leads to a win.',waste:' It uses a waste card and frees the one beneath it.',
    long:` It starts a longer line of ${h.steps} plays that turns over a card.`,flip:h.steps===1?` That turns over a card in column ${h.col+1}.`:` It sets up column ${h.col+1}, with ${down(h.under)}.`}[h.why];
- tell(t);
+ tell(lead+t);
 }
 
 /* ---- tapping and dragging ---- */
