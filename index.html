@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Klondike solitaire</title>
+<meta name="claude:search" content="Klondike solitaire card game, draw three, on a green felt table with traditional playing-card faces. Every deal is a cryptographically random shuffle. Tap or drag cards, ask for a hint that names the preferred play, undo, get told when no useful plays remain, and see games won and lost. Also known as patience.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0a4530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Klondike">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{color-scheme:light;--felt:#0f6143;--deep:#0a4530;--ink:#fff;--soft:#cfe6da;--gold:#ffd23f;--red:#c8141e;--paper:#fffdf8;--black:#16181a;
+ --face:"Avenir Next","Helvetica Neue",Arial,sans-serif}
+:root[data-theme=dark]{--felt:#0b3f2d;--deep:#062a1e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--felt:#0b3f2d;--deep:#062a1e}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--felt);color:var(--ink);font:16px/1.4 var(--face);overflow:hidden;display:flex;flex-direction:column;
+ padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(4px + env(safe-area-inset-top,0px)) 16px 4px;background:var(--deep)}
+h1{font-size:19px;font-weight:700;margin:0}
+button{font:600 16px/1.2 var(--face);min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:#fff;color:#0a4530;cursor:pointer;touch-action:manipulation}
+button:focus-visible,.card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+#score{background:none;color:#fff;padding:8px 0;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
+#board{flex:1;position:relative;touch-action:none;overflow:hidden}
+.slot,.card{position:absolute;left:0;top:0;border-radius:calc(var(--w)*.075)}
+.slot{border:1.5px solid #ffffff55;display:grid;place-items:center;fill:#ffffff40}
+.slot svg{width:46%}
+#stock{background:none;padding:0;min-height:0;stroke:#ffffffa0}
+.card{background:var(--paper);box-shadow:0 0 0 .7px #0007,0 1px 2px #0005;transition:transform .2s ease-out;cursor:pointer}
+.card svg{display:block;width:100%;height:100%;pointer-events:none}
+.card:not(.up) svg{display:none}
+.card:not(.up){background:var(--back) center/100% 100%}
+.card.drag{transition:none;box-shadow:0 0 0 .7px #0007,0 10px 18px #0007}
+.from::after,.to::after,.alt::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:4px solid var(--gold);pointer-events:none}
+.to::after{border-color:#5fd0ff}
+.alt::after{border:3px dashed #ff8a3d}
+.no{animation:no .25s}
+@keyframes no{30%{margin-left:-5px}70%{margin-left:5px}}
+#say{min-height:64px;padding:8px 16px;background:var(--deep);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center}
+#say p{margin:0;font-size:15px;max-width:66ch;flex:1 1 240px}
+#say div{display:flex;flex-wrap:wrap;gap:8px}
+#say div:empty{display:none}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:8px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--deep)}
+#say p,nav,header{width:100%}
+nav button,header{max-width:none}
+#hint{background:var(--gold);color:#241c00}
+dialog{border:0;border-radius:18px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:86vh;overflow:auto;background:var(--paper);color:var(--black);box-shadow:0 20px 60px #0009}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 10px;font-size:26px;line-height:1.1}
+dialog h3{margin:20px 0 4px;font-size:17px}
+dialog p{margin:0 0 12px}
+dialog button{background:#0f6143;color:#fff}
+dialog .quiet{background:#e6ece8;color:#0a4530}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:0}
+.big div{display:flex;flex-direction:column-reverse}
+.big dd{margin:0;font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.big dt{font-size:14px;margin-bottom:8px}
+#strip{display:flex;height:44px;gap:2px;align-items:center;margin:6px 0}
+#strip i{flex:0 1 8px;height:18px;background:#c8141e;transform:translateY(9px)}
+#strip i.w{background:#0f6143;transform:translateY(-9px)}
+@media(max-height:480px){#say{min-height:0;padding:4px 16px}nav{padding-top:4px}header{padding:env(safe-area-inset-top,0px) 16px 0}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.no{animation:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s0" viewBox="0 0 20 22"><path d="M10 0C8.500 4.500 0 8.200 0 13.600c0 4.600 6 5.800 8.700 2.200C8.700 18.500 7.800 20.600 5.800 22h8.400c-2-1.400-2.900-3.500-2.900-6.200 2.700 3.600 8.700 2.400 8.700-2.200C20 8.200 11.500 4.500 10 0z"/></symbol>
+<symbol id="s1" viewBox="0 0 20 22"><path d="M10 22C8.500 16.500 0 12.500 0 6 0 -1.500 9 -1.500 10 5.500 11 -1.500 20 -1.500 20 6 20 12.500 11.500 16.500 10 22z"/></symbol>
+<symbol id="s2" viewBox="0 0 20 22"><path d="M8.900 14.300C7.500 18.300 0 17.500 0 12.300 0 8 4.600 6.700 7.300 8.800 3.800 5.500 5.900 0 10 0s6.200 5.500 2.700 8.800C15.400 6.700 20 8 20 12.300c0 5.200-7.500 6-8.900 2 0 3.700.9 6 3.100 7.700H5.800c2.200-1.700 3.100-4 3.100-7.700z"/></symbol>
+<symbol id="s3" viewBox="0 0 20 22"><path d="M10 0C12 4 15 8 18 11 15 14 12 18 10 22 8 18 5 14 2 11 5 8 8 4 10 0z"/></symbol>
+</svg>
+<header><h1>Klondike</h1><button id="score" aria-label="Statistics">Won 0, lost 0</button></header>
+<main id="board" aria-label="Card table"></main>
+<section id="say" role="status" aria-live="polite"><p></p><div></div></section>
+<nav><button id="new">New deal</button><button id="undo">Undo</button><button id="hint">Hint</button></nav>
+<dialog id="ask"><h2></h2><p></p><div class="row"></div></dialog>
+<dialog id="stats"><h2>Your games</h2>
+<dl class="big"><div><dt>Won</dt><dd id="n-won"></dd></div><div><dt>Lost</dt><dd id="n-lost"></dd></div><div><dt>Win rate</dt><dd id="n-rate"></dd></div>
+<div><dt>Current run</dt><dd id="n-run"></dd></div><div><dt>Longest winning run</dt><dd id="n-w"></dd></div><div><dt>Longest losing run</dt><dd id="n-l"></dd></div></dl>
+<div id="strip" aria-hidden="true"></div><p id="strip-note"></p>
+<h3>How the cards are dealt</h3>
+<p>Each deal is a full shuffle of 52 cards driven by your device's cryptographic random generator. Every order is equally likely. No deal is picked, skipped or adjusted, and your results never influence the next one.</p>
+<p id="luck"></p>
+<p>A deal counts as lost when you leave it after making a play. An untouched deal counts as nothing.</p>
+<div class="row"><button id="close">Back to the game</button><button id="reset" class="quiet">Reset counts</button></div></dialog>
+<script src="engine.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),board=$('board'),say=$('say');
+const RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUIT=['♠','♥','♣','♦'],
+ RN=['ace','2','3','4','5','6','7','8','9','10','jack','queen','king'],SN=['spades','hearts','clubs','diamonds'];
+const name=c=>RANK[K.rank(c)]+SUIT[K.suit(c)]+'\uFE0E';
+
+/* ---- card faces, drawn on a 100 x 146 card ---- */
+const L=35,M=50,R=65,A=30,Z=116,C=73;
+const PIPS=[[[M,C]],[[M,A],[M,Z]],[[M,A],[M,C],[M,Z]],[[L,A],[R,A],[L,Z],[R,Z]],[[L,A],[R,A],[M,C],[L,Z],[R,Z]],
+ [[L,A],[R,A],[L,C],[R,C],[L,Z],[R,Z]],[[L,A],[R,A],[M,51],[L,C],[R,C],[L,Z],[R,Z]],[[L,A],[R,A],[M,51],[L,C],[R,C],[M,95],[L,Z],[R,Z]],
+ [[L,A],[R,A],[L,58],[R,58],[M,C],[L,88],[R,88],[L,Z],[R,Z]],[[L,A],[R,A],[M,44],[L,58],[R,58],[L,88],[R,88],[M,102],[L,Z],[R,Z]]];
+function face(c){
+ const r=K.rank(c),s=K.suit(c),col=s&1?'#d0111b':'#111',use=(x,y,w,f)=>`<use href="#s${s}" x="${x-w/2}" y="${y-w*.55}" width="${w}" height="${w*1.1}"${f?` transform="rotate(180 ${x} ${y})"`:''}/>`;
+ const idx=`<text x="15" y="29" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="${r===9?27:32}"${r===9?' textLength="25" lengthAdjust="spacingAndGlyphs"':''}>${RANK[r]}</text>${use(15,42,18)}`;
+ let mid;
+ if(r>9)mid=`<image href="cards/${RANK[r]}${'SHCD'[s]}.webp" x="12" y="11.200" width="76" height="121.500" preserveAspectRatio="none"/><path d="M0 0H33V53H0zM100 146H67V93H100z" fill="#fffdf8"/><path d="M33 11H88.500V93H67V135H11.500V53H33z" fill="none" stroke="#1d3f8f" stroke-width="1.200"/>`;
+ else if(!r&&!s)mid=use(M,C,62)+`<g fill="none" stroke="#fffdf8" stroke-width="1.300"><path d="M50 53C46 62 29 69 29 80c0 8 11 9 16 2M50 53c4 9 21 16 21 27 0 8-11 9-16 2"/><circle cx="50" cy="75" r="6"/><path d="M50 65v20M40 75h20"/></g>`;
+ else mid=PIPS[r].map(p=>use(p[0],p[1],r?20:38,p[1]>C)).join('');
+ return `<svg viewBox="0 0 100 146" fill="${col}" aria-hidden="true">${mid}${idx}<g transform="rotate(180 50 73)">${idx}</g></svg>`;
+}
+const back=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 146"><defs><pattern id="p" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="translate(2 1)"><path d="M6 0l6 6-6 6-6-6z" fill="none" stroke="#fff" stroke-width="1"/><circle cx="6" cy="6" r="1.800" fill="#fff"/></pattern></defs><rect width="100" height="146" rx="7" fill="#fffdf8"/><rect x="6" y="6" width="88" height="134" rx="4" fill="#b5121b"/><rect x="9" y="9" width="82" height="128" rx="2" fill="url(#p)" stroke="#fff"/><g fill="#b5121b" stroke="#fff" stroke-width="1.500"><circle cx="50" cy="73" r="23"/><circle cx="50" cy="73" r="19"/><g id="q">${[0,45,90,135].map(a=>`<ellipse cx="50" cy="73" rx="5" ry="17" transform="rotate(${a} 50 73)"/>`).join('')}</g><circle cx="50" cy="73" r="5" fill="#fff"/></g></svg>`;
+document.documentElement.style.setProperty('--back',`url("data:image/svg+xml,${encodeURIComponent(back)}")`);
+
+const slots=[],cards=[];
+for(let i=0;i<11;i++){const e=document.createElement('div');e.className='slot';if(i<4)e.innerHTML=`<svg viewBox="0 0 20 22"><use href="#s${i}"/></svg>`;board.append(e);slots.push(e)}
+const stockSlot=document.createElement('button');stockSlot.id='stock';stockSlot.className='slot';
+stockSlot.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="2.500" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 2.500v4.500h-4.500"/></svg>';board.append(stockSlot);
+for(let c=0;c<52;c++){const e=document.createElement('div');e.className='card';e.innerHTML=face(c);e.setAttribute('role','button');e.dataset.c=c;board.append(e);cards.push(e)}
+
+/* ---- saved data: kept on this device only ---- */
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let results=read('klondike.results',[]),since=read('klondike.since',0);   /* results: [[time, 1 won | 0 lost]] */
+let G=null,S;
+const saveGame=()=>keep('klondike.game',G);
+const saveResults=()=>{keep('klondike.results',results);keep('klondike.since',since)};
+const good=g=>{
+ try{if(!g||[...g.deck].sort((a,b)=>a-b).some((c,i)=>c!==i)||g.deck.length!==52)return false;
+  let s=K.deal(g.deck);for(const m of g.moves){if(!K.legal(s,m))return false;s=K.apply(s,m)}return true}catch(e){return false}};
+/* ---- the search runs in a worker so the table never stalls ---- */
+let worker=null,asks={},askId=0;
+const local=(q,ok)=>setTimeout(()=>ok(q.ask==='hint'?K.hint(q.s):K.search(q.s,8000)),30);
+try{worker=new Worker('engine.js');
+ worker.onmessage=e=>{const a=asks[e.data.id];delete asks[e.data.id];if(a)a.ok(e.data.out)};
+ worker.onerror=()=>{worker=null;const old=asks;asks={};Object.values(old).forEach(a=>local(a.q,a.ok))};
+}catch(e){worker=null}
+const engine=ask=>new Promise(ok=>{const q={id:++askId,ask,s:S};if(worker){asks[q.id]={q,ok};worker.postMessage(q)}else local(q,ok)});
+
+/* ---- layout ---- */
+let W,H,gap,pad,top0,colY,drag=null,settle;
+const X=i=>pad+i*(W+gap);
+function measure(){
+ const bw=board.clientWidth,bh=board.clientHeight;
+ gap=Math.max(3,Math.min(14,bw*.012));W=Math.min((bw-12-6*gap)/7,bh/4.700,118);H=W*1.46;
+ pad=(bw-7*W-6*gap)/2;top0=8;colY=top0+H+Math.max(8,H*.14);
+ board.style.setProperty('--w',W+'px');
+ slots.concat(stockSlot).forEach((e,i)=>{e.style.width=W+'px';e.style.height=H+'px';
+  e.style.transform=i===11?`translate(${X(6)}px,${top0}px)`:i<4?`translate(${X(i)}px,${top0}px)`:`translate(${X(i-4)}px,${colY}px)`});
+ cards.forEach(e=>{e.style.width=W+'px';e.style.height=H+'px'});
+}
+const where=[];
+function place(c,x,y,z,up,at){
+ const e=cards[c],w=where[c],moved=!w||w.x!==x||w.y!==y;
+ where[c]={x,y,z,up,at};e.classList.toggle('up',up);
+ e.style.transform=`translate(${x}px,${y}px)`;e.style.zIndex=moved?z+100:z;
+ e.tabIndex=up||at==='stock'?0:-1;e.setAttribute('aria-label',up?RN[K.rank(c)]+' of '+SN[K.suit(c)]:at==='stock'?'Stock, draw three':'Face-down card');
+}
+function draw(resized){
+ if(!resized)clearHint();
+ S.stock.forEach((c,i)=>place(c,X(6),top0,i,false,'stock'));
+ const w=S.waste.length;
+ S.waste.forEach((c,i)=>place(c,X(5)-Math.min(2,w-1-i)*W*.32,top0,30+i,true,'waste'));
+ S.f.forEach((n,s)=>{for(let r=0;r<n;r++)place(s*13+r,X(s),top0,r,true,'f'+s)});
+ for(let c=0;c<7;c++){
+  const d=S.d[c],u=S.u[c],room=board.clientHeight-colY-H-6;let a=H*.13,b=H*.36;
+  const need=d.length*a+Math.max(0,u.length-1)*b;
+  if(need>room){a=Math.min(a,H*.075);b=Math.min(b,Math.max(H*.12,(room-d.length*a)/Math.max(1,u.length-1)))}
+  d.forEach((k,i)=>place(k,X(c),colY+i*a,i,false,'down'));
+  u.forEach((k,i)=>place(k,X(c),colY+d.length*a+i*b,d.length+i,true,'t'+c));
+ }
+ clearTimeout(settle);settle=setTimeout(()=>cards.forEach((e,c)=>{if(!drag||!drag.set.includes(c))e.style.zIndex=where[c].z}),230);
+ $('undo').disabled=!G.moves.length||G.done;$('hint').disabled=G.done;
+ stockSlot.setAttribute('aria-label',S.waste.length?'Turn the waste pile over':'Stock is empty');
+}
+
+/* ---- messages ---- */
+function tell(text,buttons){
+ say.firstElementChild.textContent=text||'';
+ const box=say.lastElementChild;box.textContent='';
+ (buttons||[]).forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;box.append(b)});
+}
+function ask(title,text,buttons){
+ const d=$('ask');d.children[0].textContent=title;d.children[1].textContent=text;d.children[2].textContent='';
+ buttons.forEach(([t,f],i)=>{const b=document.createElement('button');b.textContent=t;if(i)b.className='quiet';b.onclick=()=>{d.close();f&&f()};d.children[2].append(b)});
+ if(!d.open)d.showModal();
+}
+
+/* ---- playing ---- */
+let quiet=false,running=false;
+function replay(){S=K.deal(G.deck);G.moves.forEach(m=>S=K.apply(S,m))}
+function newDeal(){
+ if(G&&G.touched&&!G.done)record(0);
+ G={deck:K.shuffle(),moves:[],touched:false,done:false,at:Date.now()};S=K.deal(G.deck);quiet=false;
+ saveGame();draw();tell('New deal. Tap a card to play it, or drag it.');check();
+}
+function askNew(){
+ if(!G.touched||G.done)return newDeal();
+ ask('Start a new deal?','This game will count as a loss.',[['New deal',newDeal],['Keep playing']]);
+}
+function play(m){
+ if(G.done||!K.legal(S,m))return false;
+ S=K.apply(S,m);G.moves.push(m);G.touched=true;G.at=Date.now();
+ if(K.won(S)){G.done=true;record(1)}
+ saveGame();draw();
+ if(G.done){tell('You won this one.');setTimeout(()=>{const n=tally();ask('You won!',`That makes ${n.w} won and ${n.l} lost.`,[['New deal',newDeal],['Look at the table']])},500)}
+ else{tell('');check()}
+ return true;
+}
+function undo(){if(running||!G.moves.length||G.done)return;G.moves.pop();G.at=Date.now();replay();saveGame();draw();tell('');check()}
+async function check(){
+ const at=S;if(G.done||running)return;
+ const r=await engine('search');if(at!==S||running||G.done)return;
+ if(r.end==='no'){
+  tell('No good plays left from here.');
+  if(quiet)return;
+  setTimeout(()=>{
+   if(at!==S||running||drag||document.querySelector('dialog[open]'))return;quiet=true;
+   ask('No good plays left',(K.hidden(S)?'Every line of play was tried, including the whole stock, and none turns over another face-down card.':'Every line of play was tried and none finishes the game.')+' A new deal counts this game as a loss.',
+    [['New deal',newDeal],['Undo',undo],['Look at the table']]);
+  },500);
+ }else{
+  quiet=false;
+  if(!K.hidden(S)&&r.end==='yes')tell('Every card is face up and this game is won.',[['Finish it for me',()=>finish(r.path)]]);
+ }
+}
+async function finish(path){
+ running=true;const g=G;
+ for(const p of path){for(let i=0;i<=p.k;i++){if(G!==g)break;play(i<p.k?'D':p.m);await new Promise(r=>setTimeout(r,90))}}
+ running=false;
+}
+
+/* ---- hints ---- */
+let marked=[];
+function clearHint(){marked.forEach(e=>e.classList.remove('from','to','alt'));marked=[]}
+function mark(e,k){e.classList.add(k);marked.push(e)}
+const spot=(s,m)=>{const t=m[m.length-1];
+ if(m[0]==='f'||m==='wF'){const c=K.moved(s,m),n=S.f[K.suit(c)];return n?cards[K.suit(c)*13+n-1]:slots[K.suit(c)]}
+ const u=S.u[t];return u.length?cards[u[u.length-1]]:slots[4+ +t]};
+function phrase(s,m){
+ const c=K.moved(s,m),u=S.u[m[m.length-1]];
+ if(m[0]==='f'||m==='wF')return `${name(c)} up to its foundation`;
+ return u&&u.length?`${name(c)} onto ${name(u[u.length-1])}`:`${name(c)} to the empty column`;
+}
+async function hint(){
+ if(G.done||running)return;const at=S;tell('Looking…');
+ const h=await engine('hint');if(at!==S||running)return;clearHint();
+ if(h.none){quiet=false;return check()}
+ if(h.m==='D'){
+  mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');
+  return tell(h.why==='unsure'?'No clear play found. There may still be a long way through, so try the stock.':'Draw three. Nothing on the table is better than seeing new cards.');
+ }
+ const s=K.after(S,h.k),c=K.moved(s,h.m);
+ let t=h.k?`Draw ${h.k===1?'once':h.k+' times'}, then play ${phrase(s,h.m)}.`:`Play ${phrase(s,h.m)}.`;
+ if(h.k)mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');else mark(cards[c],'from');
+ mark(spot(s,h.m),'to');
+ const down=n=>`${n} face down`;
+ if(h.alt){
+  const a=h.alt,ac=K.moved(s,a.m),same=ac===c;
+  if(!h.k)mark(same?spot(s,a.m):cards[ac],'alt');
+  t+=` Preferred over ${phrase(s,a.m)}: `;
+  if(h.why==='waste')t=t.replace(/ Preferred over.*/,` ${phrase(s,a.m)} is just as good.`);
+  else if(h.under>a.under)t+=`it digs into column ${h.col+1}, with ${down(h.under)}, instead of column ${a.col+1}, with ${a.under}.`;
+  else if(h.steps<a.steps)t+='it turns over a card sooner.';
+  else if(h.under<a.under)t+=`column ${h.col+1} is closer to empty${h.under===1?', which makes room for a king':' and costs less to open'}.`;
+  else t+='the two are close, and this one gives up less.';
+ }else t+={safe:' Nothing will need it on the table.',up:' It is low enough that you will not miss it.',win:' It leads to a win.',waste:' It uses a waste card and frees the one beneath it.',
+   long:` It starts a longer line of ${h.steps} plays that turns over a card.`,flip:h.steps===1?` That turns over a card in column ${h.col+1}.`:` It sets up column ${h.col+1}, with ${down(h.under)}.`}[h.why];
+ tell(t);
+}
+
+/* ---- tapping and dragging ---- */
+function pick(c){
+ const w=where[c];if(!w||G.done||running)return null;
+ if(w.at==='stock')return {stock:1,set:[]};
+ if(w.at==='waste')return c===S.waste[S.waste.length-1]?{set:[c],to:t=>t<7?'w'+t:'wF'}:null;
+ if(w.at[0]==='f'){const s=+w.at[1];return S.f[s]===K.rank(c)+1?{set:[c],found:1,to:t=>t<7?'b'+s+t:null}:null}
+ if(w.at[0]==='t'){const a=+w.at[1],u=S.u[a],i=u.indexOf(c),n=u.length-i;return {set:u.slice(i),a,to:t=>t<7?'t'+a+n.toString(36)+t:n===1?'f'+a:null}}
+ return null;
+}
+function tap(c){
+ const p=pick(c);if(!p)return nope(c);if(p.stock)return play('D');if(p.found)return;
+ const up=p.to(7);if(up&&K.legal(S,up))return play(up);
+ const ok=[0,1,2,3,4,5,6].map(p.to).filter(m=>K.legal(S,m));
+ if(!ok.length)return nope(c);
+ if(ok.length>1&&S.u[ok[0].slice(-1)].length){const b=K.plans(S,S.pass>0).find(q=>!q.path[0].k&&ok.includes(q.path[0].m));if(b)return play(b.path[0].m)}
+ play(ok[0]);
+}
+function nope(c){const e=cards[c];e.classList.remove('no');void e.offsetWidth;e.classList.add('no')}
+board.addEventListener('pointerdown',e=>{
+ if(drag||e.button)return;const el=e.target.closest('.card');if(!el)return;
+ const c=+el.dataset.c,p=pick(c);drag={c,p,set:p?p.set:[],x:e.clientX,y:e.clientY,id:e.pointerId,on:false};
+ try{board.setPointerCapture(e.pointerId)}catch(x){}
+});
+board.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.on){if(Math.hypot(dx,dy)<7||!drag.set.length)return;drag.on=true;clearHint();drag.set.forEach((c,i)=>{cards[c].classList.add('drag');cards[c].style.zIndex=300+i})}
+ drag.dx=dx;drag.dy=dy;drag.set.forEach(c=>cards[c].style.transform=`translate(${where[c].x+dx}px,${where[c].y+dy}px)`);
+});
+function drop(e,cancel){
+ if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;d.set.forEach(c=>cards[c].classList.remove('drag'));
+ if(!d.on){if(!cancel&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<12)tap(d.c);return}
+ const w=where[d.set[0]],cx=w.x+d.dx,cy=w.y+d.dy;let best=null,far=W*.85;
+ if(!cancel){
+  for(let t=0;t<7;t++){const m=d.p.to(t),x=Math.abs(cx-X(t));if(m&&cy>top0+H*.45&&x<far&&K.legal(S,m)){far=x;best=m}}
+  if(!best&&cy<top0+H*.8&&cx<X(4)){const m=d.p.to(7);if(m&&K.legal(S,m))best=m}
+ }
+ if(!best||!play(best)){d.set.forEach(c=>{const v=where[c];cards[c].style.transform=`translate(${v.x}px,${v.y}px)`});settle=setTimeout(()=>d.set.forEach(c=>{if(!drag)cards[c].style.zIndex=where[c].z}),220)}
+}
+board.addEventListener('pointerup',e=>drop(e));board.addEventListener('pointercancel',e=>drop(e,true));
+stockSlot.onclick=()=>{if(!running)play('D')};
+$('new').onclick=()=>{if(!running)askNew()};$('undo').onclick=undo;$('hint').onclick=hint;
+addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return;const el=e.target.closest&&e.target.closest('.card');
+ if((e.key==='Enter'||e.key===' ')&&el){e.preventDefault();tap(+el.dataset.c)}
+ else if(e.key==='h')hint();else if(e.key==='u')undo();else if(e.key==='d'&&!running)play('D');
+});
+
+/* ---- counts ---- */
+function record(w){const t=Date.now();results.push([t,w]);saveResults();score()}
+function tally(){
+ const l=results.filter(r=>r[0]>since),o={n:l.length,w:0,l:0,bw:0,bl:0,run:0,list:l};
+ l.forEach(r=>{o[r[1]?'w':'l']++;o.run=r[1]?Math.max(0,o.run)+1:Math.min(0,o.run)-1;o.bw=Math.max(o.bw,o.run);o.bl=Math.max(o.bl,-o.run)});return o;
+}
+function score(){const n=tally();$('score').textContent=`Won ${n.w}, lost ${n.l}`;$('score').setAttribute('aria-label',`Won ${n.w}, lost ${n.l}. Open statistics`)}
+$('score').onclick=()=>{
+ const n=tally(),p=n.w/n.n;
+ $('n-won').textContent=n.w;$('n-lost').textContent=n.l;$('n-rate').textContent=n.n?Math.round(100*p)+'%':'–';
+ $('n-run').textContent=n.run?Math.abs(n.run)+(n.run>0?' won':' lost'):'–';$('n-w').textContent=n.bw;$('n-l').textContent=n.bl;
+ $('strip').innerHTML=n.list.slice(-40).map(r=>r[1]?'<i class="w"></i>':'<i></i>').join('');$('strip').hidden=!n.n;$('strip').style.display=n.n?'':'none';
+ $('strip-note').textContent=n.n?`Your last ${Math.min(40,n.n)} games, newest on the right. Wins are raised.`:'No finished games yet.';
+ $('luck').textContent=n.n>=20&&n.w&&n.l?`Runs still happen by chance. At your win rate, ${n.n} games of pure luck would typically include a losing run of about ${Math.max(1,Math.round(Math.log(n.n*p)/-Math.log(1-p)))}.`
+  :'Runs still happen by chance. Someone who wins 3 games in 10 should expect a losing run of about 10 somewhere in every 100 games.';
+ $('reset').textContent='Reset counts';$('stats').showModal();$('stats').scrollTop=0;
+};
+$('close').onclick=()=>$('stats').close();
+$('reset').onclick=e=>{if(e.target.textContent==='Reset counts'){e.target.textContent='Tap again to set both to zero';return}since=Date.now();saveResults();score();$('stats').close()};
+
+/* ---- start ---- */
+function start(h){
+ const g=h&&good(h.G)?h.G:read('klondike.game',null);
+ measure();
+ if(good(g)){G=g;replay();draw();tell(G.done?'You won this one.':'Tap a card to play it, or drag it.');check()}
+ else newDeal();
+ score();
+ const ro=new ResizeObserver(()=>{measure();draw(true)});ro.observe(board);
+}
+const hot=window.claude&&claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({G}));
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+/* installed copy: sw.js stores every file on the phone so the game opens with no connection */
+if(!window.claude&&'serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+}
+}
+</script></body></html>
