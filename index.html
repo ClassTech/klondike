@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Klondike solitaire</title>
 <meta name="claude:search" content="Klondike solitaire card game, draw three, on a green felt table with traditional playing-card faces. Every deal is a cryptographically random shuffle. Tap or drag cards, ask for a hint that names the preferred play, undo, get told when no useful plays remain, and see games won and lost. Also known as patience.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -16,12 +16,13 @@
 :root[data-theme=dark]{--felt:#0b3f2d;--deep:#062a1e}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--felt:#0b3f2d;--deep:#062a1e}}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:none}
+header,#say,nav,dialog::backdrop{touch-action:none}
 body{margin:0;background:var(--felt);color:var(--ink);font:16px/1.4 var(--face);overflow:hidden;display:flex;flex-direction:column;
  padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(4px + env(safe-area-inset-top,0px)) 16px 4px;background:var(--deep)}
 h1{font-size:19px;font-weight:700;margin:0}
-button{font:600 16px/1.2 var(--face);min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:#fff;color:#0a4530;cursor:pointer;touch-action:manipulation}
+button{font:600 16px/1.2 var(--face);min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:#fff;color:#0a4530;cursor:pointer;touch-action:none}
 button:focus-visible,.card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 #score{background:none;color:#fff;padding:8px 0;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
@@ -48,6 +49,7 @@ nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:
 #say p,nav,header{width:100%}
 nav button,header{max-width:none}
 #hint{background:var(--gold);color:#241c00}
+dialog,dialog *{touch-action:pan-y}
 dialog{border:0;border-radius:18px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:86vh;overflow:auto;background:var(--paper);color:var(--black);box-shadow:0 20px 60px #0009}
 dialog::backdrop{background:#0009}
 dialog h2{margin:0 0 10px;font-size:26px;line-height:1.1}
@@ -91,7 +93,7 @@ dialog .quiet{background:#e6ece8;color:#0a4530}
 <script src="solver.js"></script>
 <script>
 {
-const VERSION='klondike-5';   /* same as in sw.js */
+const VERSION='klondike-6';   /* same as in sw.js */
 const $=i=>document.getElementById(i),board=$('board'),say=$('say');
 const RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUIT=['♠','♥','♣','♦'],
  RN=['ace','2','3','4','5','6','7','8','9','10','jack','queen','king'],SN=['spades','hearts','clubs','diamonds'];
@@ -335,6 +337,10 @@ addEventListener('keydown',e=>{
  if((e.key==='Enter'||e.key===' ')&&el){e.preventDefault();tap(+el.dataset.c)}
  else if(e.key==='h')hint();else if(e.key==='u')undo();else if(e.key==='d'&&!running)play('D');
 });
+
+/* No page zoom: the table swallows pinches, so a zoomed page could not be shrunk again. iPhones need the events blocked too. */
+['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
 
 /* ---- counts ---- */
 function record(w){const t=Date.now();results.push([t,w]);saveResults();score()}

@@ -1,5 +1,5 @@
 /* Stores the whole game on the device. Change VERSION here and in index.html whenever any file changes, or phones keep the old copy. */
-const VERSION = 'klondike-5';
+const VERSION = 'klondike-6';
 const FILES = ['./', 'engine.js', 'solver.js', 'worker.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png']
   .concat(...['J', 'Q', 'K'].map(r => ['S', 'H', 'C', 'D'].map(s => 'cards/' + r + s + '.webp')));
 /* Every file is asked for under an address unique to this version, so no server or browser can answer with an older copy.
