@@ -60,6 +60,7 @@ dialog .quiet{background:#e6ece8;color:#0a4530}
 .big div{display:flex;flex-direction:column-reverse}
 .big dd{margin:0;font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .big dt{font-size:14px;margin-bottom:8px}
+#version{margin:16px 0 0;font-size:14px}
 #strip{display:flex;height:44px;gap:2px;align-items:center;margin:6px 0}
 #strip i{flex:0 1 8px;height:18px;background:#c8141e;transform:translateY(9px)}
 #strip i.w{background:#0f6143;transform:translateY(-9px)}
@@ -85,11 +86,12 @@ dialog .quiet{background:#e6ece8;color:#0a4530}
 <p>Each deal is a full shuffle of 52 cards driven by your device's cryptographic random generator. Every order is equally likely. No deal is picked, skipped or adjusted, and your results never influence the next one.</p>
 <p id="luck"></p>
 <p>A deal counts as lost when you leave it after making a play. An untouched deal counts as nothing.</p>
-<div class="row"><button id="close">Back to the game</button><button id="reset" class="quiet">Reset counts</button></div></dialog>
+<div class="row"><button id="close">Back to the game</button><button id="reset" class="quiet">Reset counts</button></div><p id="version"></p></dialog>
 <script src="engine.js"></script>
 <script src="solver.js"></script>
 <script>
 {
+const VERSION='klondike-5';   /* same as in sw.js */
 const $=i=>document.getElementById(i),board=$('board'),say=$('say');
 const RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUIT=['♠','♥','♣','♦'],
  RN=['ace','2','3','4','5','6','7','8','9','10','jack','queen','king'],SN=['spades','hearts','clubs','diamonds'];
@@ -351,6 +353,7 @@ $('score').onclick=()=>{
   :'Runs still happen by chance. Someone who wins 3 games in 10 should expect a losing run of about 10 somewhere in every 100 games.';
  $('reset').textContent='Reset counts';$('stats').showModal();$('stats').scrollTop=0;
 };
+$('version').textContent='Version '+VERSION.split('-')[1];
 $('close').onclick=()=>$('stats').close();
 $('reset').onclick=e=>{if(e.target.textContent==='Reset counts'){e.target.textContent='Tap again to set both to zero';return}since=Date.now();saveResults();score();$('stats').close()};
 
@@ -368,7 +371,12 @@ if(hot&&hot.snapshot)hot.snapshot(()=>({G}));
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
 /* installed copy: sw.js stores every file on the phone so the game opens with no connection */
 if(!window.claude&&'serviceWorker' in navigator){
- navigator.serviceWorker.register('sw.js').catch(()=>{});
+ const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false;
+ const look=()=>sw.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{});
+ /* a new version has been stored: switch to it at the next idle moment. The game is saved after every play. */
+ const change=()=>{if(!fresh)return;if(drag||running||document.querySelector('dialog[open]'))return setTimeout(change,1000);fresh=false;location.reload()};
+ sw.addEventListener('controllerchange',()=>{if(had){fresh=true;change()}});
+ look();document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 }
