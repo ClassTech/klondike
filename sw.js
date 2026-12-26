@@ -1,5 +1,5 @@
 /* Stores the whole game on the device. Change VERSION whenever any file changes, or phones keep the old copy. */
-const VERSION = 'klondike-2';
+const VERSION = 'klondike-3';
 const FILES = ['./', 'engine.js', 'solver.js', 'worker.js', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png']
   .concat(...['J', 'Q', 'K'].map(r => ['S', 'H', 'C', 'D'].map(s => 'cards/' + r + s + '.webp')));
 addEventListener('install', e => e.waitUntil(caches.open(VERSION)

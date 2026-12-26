@@ -243,18 +243,28 @@ function phrase(s,m){
  if(m[0]==='f'||m==='wF')return `${name(c)} up to its foundation`;
  return u&&u.length?`${name(c)} onto ${name(u[u.length-1])}`:`${name(c)} to the empty column`;
 }
+/* First press: only the card to play lights up. Pressing again before moving explains it. */
+let hinted=null;
 async function hint(){
- if(G.done||running)return;const at=S;tell('Looking…');
- const h=await engine(PEEK?'solve':'hint');if(at!==S||running)return;clearHint();
- const lead=h.solve==='no'?(h.sure?'This deal can no longer be won. ':'No win found from here. '):h.solve==='unsure'?'Too tangled to solve in time, so this is a best guess. ':'';
+ if(G.done||running)return;
+ if(hinted&&hinted.at===S)return explain(hinted.h);
+ const at=S,slow=setTimeout(()=>{if(at===S)tell('Looking…')},400);
+ const h=await engine(PEEK?'solve':'hint');clearTimeout(slow);if(at!==S||running)return;clearHint();
  if(h.none){quiet=false;return check()}
+ hinted={at,h};if(!say.querySelector('button'))tell('');
+ mark(h.k||h.m==='D'?stockTop():cards[K.moved(S,h.m)],'from');
+}
+const stockTop=()=>S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot;
+function explain(h){
+ clearHint();
+ const lead=h.solve==='no'?(h.sure?'This deal can no longer be won. ':'No win found from here. '):h.solve==='unsure'?'Too tangled to solve in time, so this is a best guess. ':'';
  if(h.m==='D'){
-  mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');
+  mark(stockTop(),'from');
   return tell(lead+(h.why==='unsure'?'No clear play found. There may still be a long way through, so try the stock.':'Draw three. Nothing on the table is better than seeing new cards.'));
  }
  const s=K.after(S,h.k),c=K.moved(s,h.m);
  let t=h.k?`Draw ${h.k===1?'once':h.k+' times'}, then play ${phrase(s,h.m)}.`:`Play ${phrase(s,h.m)}.`;
- if(h.k)mark(S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot,'from');else mark(cards[c],'from');
+ if(h.k)mark(stockTop(),'from');else mark(cards[c],'from');
  mark(spot(s,h.m),'to');
  const down=n=>`${n} face down`;
  if(h.why==='solved'&&h.alt){
