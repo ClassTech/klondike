@@ -243,15 +243,18 @@ function phrase(s,m){
  if(m[0]==='f'||m==='wF')return `${name(c)} up to its foundation`;
  return u&&u.length?`${name(c)} onto ${name(u[u.length-1])}`:`${name(c)} to the empty column`;
 }
-/* First press: only the card to play lights up. Pressing again before moving explains it. */
-let hinted=null;
+/* First press: only the card to play lights up. Pressing again before moving explains it.
+   A press while the hint is being worked out, or within 0.8 s of the last press or of the highlight, is a double tap and is ignored. */
+let hinted=null,looking=null,pressed=0;
 async function hint(){
  if(G.done||running)return;
- if(hinted&&hinted.at===S)return explain(hinted.h);
- const at=S,slow=setTimeout(()=>{if(at===S)tell('Looking…')},400);
- const h=await engine(PEEK?'solve':'hint');clearTimeout(slow);if(at!==S||running)return;clearHint();
+ const now=performance.now(),twice=now-pressed<800;pressed=now;
+ if(looking===S)return;
+ if(hinted&&hinted.at===S){if(!twice&&now-hinted.t>800)explain(hinted.h);return}
+ const at=looking=S,slow=setTimeout(()=>{if(at===S)tell('Looking…')},400);
+ const h=await engine(PEEK?'solve':'hint');clearTimeout(slow);if(looking===at)looking=null;if(at!==S||running)return;clearHint();
  if(h.none){quiet=false;return check()}
- hinted={at,h};if(!say.querySelector('button'))tell('');
+ hinted={at,h,t:performance.now()};if(!say.querySelector('button'))tell('');
  mark(h.k||h.m==='D'?stockTop():cards[K.moved(S,h.m)],'from');
 }
 const stockTop=()=>S.stock.length?cards[S.stock[S.stock.length-1]]:stockSlot;
